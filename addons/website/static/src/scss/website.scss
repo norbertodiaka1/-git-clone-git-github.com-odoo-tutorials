@@ -3891,6 +3891,16 @@ input[value*="data-oe-translation-source-sha"] {
     border-left-width: 0;
 }
 
+// Remove the focus shadow of form block fields when the "Focus Shadow" theme
+// option is disabled. The border color change on focus is kept, so the focused
+// field stays visible (e.g. a field with only a bottom border gets a colored
+// bottom line).
+@if not o-website-value('input-focus-shadow') {
+    .s_website_form :is(.form-control, .form-select):focus {
+        box-shadow: none;
+    }
+}
+
 .form-control:not(:focus):has(~ .input-group-text-subtle),
 .form-select:not(:focus):not(:hover):has(~ .input-group-text-subtle) {
     border-right-width: 0;
