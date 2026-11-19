@@ -30,6 +30,11 @@ patch(PosOrderline.prototype, {
             total: formatCurrency(detail.total, this.currency),
         }));
     },
+    getTaxesBeforeFiscalPosition() {
+        // The taxes of the sale order line, they may differ from the product ones
+        const taxes = super.getTaxesBeforeFiscalPosition(...arguments);
+        return taxes && this.sale_order_line_id ? this.sale_order_line_id.tax_ids : taxes;
+    },
     setUnitPrice(price) {
         if (!this.sale_order_line_id) {
             return super.setUnitPrice(price);
