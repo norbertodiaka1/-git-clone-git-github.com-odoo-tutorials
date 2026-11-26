@@ -13,6 +13,7 @@ export class EmbeddedWhiteboardPlugin extends Plugin {
         user_commands: [
             {
                 id: "embedWhiteboard",
+                isAvailableOffline: false,
                 title: _t("Embed whiteboard"),
                 description: _t("Embed a whiteboard or a diagram"),
                 iconClass: "o_embed_whiteboard_icon",
@@ -125,7 +126,7 @@ export class EmbeddedWhiteboardPlugin extends Plugin {
      * @param {string} url
      */
     openPowerboxOnUrlPaste(text, url) {
-        if (!url || !this.config.allowWhiteboard) {
+        if (!url || !this.config.allowWhiteboard || this.dependencies.powerbox.isOffline()) {
             return;
         }
         const providerProps = this.getResource("whiteboard_embedded_props_providers")
