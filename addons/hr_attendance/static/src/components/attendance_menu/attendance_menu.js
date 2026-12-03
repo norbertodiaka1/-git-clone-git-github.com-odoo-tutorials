@@ -301,7 +301,7 @@ export class ActivityMenu extends Component {
                 ? undefined
                 : this._getAttendanceById(this.state.editingAttendanceId),
             hooks: {
-                onRootLoaded: (record) => {
+                onModelLoaded: (record) => {
                     this.attendanceRecord = record;
                 },
             },

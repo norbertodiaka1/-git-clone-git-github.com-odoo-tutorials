@@ -189,7 +189,6 @@ export class FormController extends Component {
                 beforeFirstLoad: this.beforeFirstLoad.bind(this),
             })
         );
-        useSubEnv({ model: this.model });
 
         let disposeEffect = () => {};
         onMounted(() => {
@@ -399,7 +398,7 @@ export class FormController extends Component {
                 onRecordChanged: this.onRecordChanged.bind(this),
                 onRecordSaved: this.onRecordSaved.bind(this),
                 onWillDisplayOnchangeWarning: this.onWillDisplayOnchangeWarning.bind(this),
-                onRootLoaded: this.onRootLoaded.bind(this),
+                onModelLoaded: this.onModelLoaded.bind(this),
                 onRootUpdated: this.onRootUpdated.bind(this),
             },
             useSendBeaconToSaveUrgently: true,
@@ -420,7 +419,7 @@ export class FormController extends Component {
         }
     }
 
-    async onRootLoaded() {
+    async onModelLoaded() {
         await this.model.root.setOfflineChanges(this.props.offlineId);
         this.env.config.setDisplayName(this.displayName());
     }

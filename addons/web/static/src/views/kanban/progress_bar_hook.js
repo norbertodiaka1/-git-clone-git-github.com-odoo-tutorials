@@ -383,9 +383,9 @@ export function useProgressBar(
             resModel: config.resModel,
         });
     };
-    const onRootLoaded = model.hooks.onRootLoaded;
-    model.hooks.onRootLoaded = async (root) => {
-        await onRootLoaded(root);
+    const onModelLoaded = model.hooks.onModelLoaded;
+    model.hooks.onModelLoaded = async (root) => {
+        await onModelLoaded(root);
         if (model.isReady()) {
             // do not wait for the progressbar on first load, to show the kanban view asap
             return prom;

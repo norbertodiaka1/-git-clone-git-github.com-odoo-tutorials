@@ -33,7 +33,7 @@ export class MultiCreatePopover extends Component {
             ...this.props.multiCreateRecordProps,
             allowTranslate: false,
             hooks: {
-                onRootLoaded: (record) => {
+                onModelLoaded: (record) => {
                     this.multiCreateData.record = record;
                 },
             },

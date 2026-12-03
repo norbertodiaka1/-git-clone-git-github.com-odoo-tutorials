@@ -79,7 +79,7 @@ export class ResourceCalendarAttendancePopover extends Component {
             mode: "edit",
             context: this.props.context,
             hooks: {
-                onRootLoaded: async (root) => {
+                onModelLoaded: async (root) => {
                     root.canSaveOnUpdate = false;
                     if (this.props.delta) {
                         if (this.props.isAllDay) {

@@ -92,8 +92,6 @@ const DEFAULT_HOOKS = {
     /** @type {(config: RelationalModelConfig) => any} */
     onWillLoadRoot: () => {},
     /** @type {(root: DataPoint) => any} */
-    onRootLoaded: () => {},
-    /** @type {(root: DataPoint) => any} */
     onRootUpdated: () => {},
     /** @type {(record: RelationalRecord) => any} */
     onWillSaveRecord: () => {},
@@ -156,7 +154,7 @@ export class RelationalModel extends Model {
             isRoot: true,
         };
 
-        this.hooks = Object.assign({}, DEFAULT_HOOKS, params.hooks);
+        this.hooks = Object.assign({ ...this.hooks }, DEFAULT_HOOKS, params.hooks);
 
         this.initialLimit = params.limit || this.constructor.DEFAULT_LIMIT;
         this.initialGroupsLimit = params.groupsLimit;
@@ -233,7 +231,7 @@ export class RelationalModel extends Model {
         this.root = this._createRoot(config, data);
         resolve({ root: this.root, loadId: config.loadId });
         this.config = config;
-        await this.hooks.onRootLoaded(this.root);
+        await this.hooks.onModelLoaded(this.root);
     }
 
     // -------------------------------------------------------------------------
@@ -905,7 +903,7 @@ export class RelationalModel extends Model {
         }
         if (reload && config.isRoot) {
             rootLoadResolve({ root: this.root, loadId: config.loadId });
-            await this.hooks.onRootLoaded(this.root);
+            await this.hooks.onModelLoaded(this.root);
         }
     }
 
