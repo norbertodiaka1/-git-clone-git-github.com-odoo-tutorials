@@ -122,3 +122,49 @@ test("printWeb gives the focus back to the POS window after printing", async () 
     expect.verifySteps(["print from iframe"]);
     expect(document.activeElement).not.toBe(iframe);
 });
+
+test("printOrderReceipt counts only successful prints in nb_print", async () => {
+    const store = await setupPosEnv();
+    store.config.update({ receipt_printer_ids: [] });
+    const iframe = document.createElement("iframe");
+    getFixture().appendChild(iframe);
+    patchWithCleanup(store.ticketPrinter, {
+        async generateIframe() {
+            return iframe;
+        },
+        _print() {
+            expect.step("print");
+        },
+    });
+    const order = await getFilledOrder(store);
+
+    // Receipt without printer nor web fallback: not counted as printed
+    let result = await store.ticketPrinter.printOrderReceipt({ order, webFallback: false });
+    expect(result.successful).toBe(false);
+    expect(order.nb_print).toBe(0);
+    expect.verifySteps([]);
+
+    // Printed (or saved as PDF) from the browser dialog: counted as printed
+    result = await store.ticketPrinter.printOrderReceipt({ order });
+    expect(result.successful).toBe(true);
+    expect(order.nb_print).toBe(1);
+    expect.verifySteps(["print"]);
+
+    // Failed on the printer, then printed from the retry popup: counted as printed
+    store.config.update({ receipt_printer_ids: [3] });
+    const printStatuses = [{ successful: false, message: {} }, { successful: true }];
+    let retry;
+    patchWithCleanup(store.ticketPrinter, {
+        async print() {
+            return printStatuses.shift();
+        },
+        showPrinterErrorDialog(message, retryFunction) {
+            retry = retryFunction;
+        },
+    });
+    result = await store.ticketPrinter.printOrderReceipt({ order });
+    expect(result.successful).toBe(false);
+    expect(order.nb_print).toBe(1);
+    await retry();
+    expect(order.nb_print).toBe(2);
+});
