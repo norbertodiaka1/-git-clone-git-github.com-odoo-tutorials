@@ -1,0 +1,10 @@
+.o-discuss-Call.o-fade {
+    transition: opacity 0.1s ease, height 0.2s ease-in-out, min-height 0.2s ease-in-out;
+
+    &.o-fade-enter, &.o-fade-leave {
+        opacity: 0;
+        height: 0 !important;
+        min-height: 0 !important;
+        overflow: hidden;
+    }
+}
