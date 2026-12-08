@@ -82,14 +82,24 @@ class UpgradeRequired(HTTPException):
         return headers
 
 
+# Before gevent 25.4.1, `queue.PriorityQueue` is not patched. Its `put` and `get` call
+# `Condition.notify`, which checks the lock with a non-blocking `acquire`. This `acquire`
+# fails, as the caller holds the lock, and gevent yields to the hub when it fails. So the
+# dispatcher yields once per websocket. Gevent's `PriorityQueue` does not yield. The
+# gevent signal and waiter wait for the queue and the socket without a socketpair.
 if odoo.evented and not TYPE_CHECKING:
     from gevent.event import Event as Signal
+    from gevent.queue import PriorityQueue
+
     from .websocket_waiter import EventedWaiter as Waiter
 else:
-    from .websocket_waiter import PipeSignal as Signal, ThreadedWaiter as Waiter
+    from queue import PriorityQueue
+
+    from .websocket_waiter import PipeSignal as Signal
+    from .websocket_waiter import ThreadedWaiter as Waiter
 
 
-class PollablePriorityQueue(queue.PriorityQueue):
+class PollablePriorityQueue(PriorityQueue):  # noqa: OLS01003
     """A priority queue whose ``signal`` is set while it is not empty, for a waiter
     to wait on. The queue owns the signal: it sets, clears and closes it."""
 
