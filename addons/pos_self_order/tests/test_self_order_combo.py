@@ -353,6 +353,9 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
             'combo_item_ids': [
                 Command.create({'product_id': self.cola.id, 'extra_price': 0}),
                 Command.create({'product_id': self.fanta.id, 'extra_price': 0}),
+                # A free choice brings the combo base price to 0, so the combo price is split on
+                # the price of the chosen products
+                Command.create({'product_id': self.free.id, 'extra_price': 0}),
             ],
         })
         combo_product = self.env['product.product'].create({
