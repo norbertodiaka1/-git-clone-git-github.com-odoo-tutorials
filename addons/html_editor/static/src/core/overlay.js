@@ -143,7 +143,7 @@ export class EditorOverlay extends Component {
             this.lastSelection.rect ||
             range.getBoundingClientRect();
         if (rect.x === 0 && rect.width === 0 && rect.height === 0) {
-            rect = this.getRectForCollapsedRange(selectionData.editableSelection, range);
+            rect = this.getRectForCollapsedRange(range);
         }
         // Html element with a patched getBoundingClientRect method. It
         // represents the range as a (HTMLElement) target for the usePosition
@@ -152,7 +152,7 @@ export class EditorOverlay extends Component {
         return this.rangeElement;
     }
 
-    getRectForCollapsedRange(selection, range) {
+    getRectForCollapsedRange(range) {
         let rect;
         const clonedRange = range.cloneRange();
         const isLtr = this.props.editable.getAttribute("dir") != "rtl";
@@ -169,13 +169,42 @@ export class EditorOverlay extends Component {
             // If the selected point is before the first child or has no siblings
             // we use the rect of the closest block, corrected by padding and border width.
             // Having a closest block outside of the editable area is possible and should not throw
-            const closestEl = closestBlock(selection.focusNode);
+            const closestEl = closestBlock(range.startContainer);
             targetRect = closestEl.getBoundingClientRect();
+            const style = getComputedStyle(closestEl);
             const coordX = isLtr
-                ? targetRect.left + parseFloat(getComputedStyle(closestEl).paddingLeft) + closestEl.clientLeft
-                : targetRect.right - parseFloat(getComputedStyle(closestEl).paddingRight) - closestEl.clientRight;
-            rect = new DOMRect(coordX, targetRect.y, 0, targetRect.height);
+                ? targetRect.left + parseFloat(style.paddingLeft) + closestEl.clientLeft
+                : targetRect.right - parseFloat(style.paddingRight) - closestEl.clientRight;
+            const height =
+                targetRect.height || parseFloat(style.lineHeight) || parseFloat(style.fontSize);
+            rect = new DOMRect(coordX, targetRect.y, 0, height);
         }
+        console.log(
+            "[debug range content]",
+            range.startContainer.outerHTML,
+        )
+        console.log(
+            "[debug check rect]",
+            range.startContainer.nodeName,
+            range.startOffset,
+            JSON.stringify(rect),
+            range.startContainer?.nodeName
+        );
+        const dbgClosest = closestBlock(range.startContainer);
+        console.log(
+            "[debug collapsed]",
+            JSON.stringify({
+                branch: range.startOffset > 0 ? "prevSibling" : "closestBlock",
+                startContainer: range.startContainer.nodeName,
+                startOffset: range.startOffset,
+                rangeInEditable: this.props.editable.contains(range.startContainer),
+                fromInitialSelection: range === this.props.initialSelection?.range,
+                prevSibling: range.startContainer.childNodes?.[range.startOffset - 1]?.nodeName,
+                closest: dbgClosest && (dbgClosest.tagName + "." + dbgClosest.className),
+                closestInEditable: this.props.editable.contains(dbgClosest),
+                rect,
+            })
+        );
         return rect;
     }
 
@@ -217,6 +246,16 @@ export class EditorOverlay extends Component {
                 bottom -= iframeRect.top;
             }
             const targetRect = target.getBoundingClientRect();
+            console.log("[debug overlay visible]", JSON.stringify({
+                    scrollContainer: scrollContainer.tagName + "." + scrollContainer.className,
+                    scRect: scrollContainer.getBoundingClientRect(),
+                    scrollHeight: scrollContainer.scrollHeight,
+                    clientHeight: scrollContainer.clientHeight,
+                    top,
+                    bottom,
+                    targetRect,
+                })
+            );
             return targetRect.bottom >= top && targetRect.top < bottom;
         }
         const overflowsTop = solution.top < top;
