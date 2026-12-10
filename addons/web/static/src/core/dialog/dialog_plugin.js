@@ -98,6 +98,10 @@ export class DialogPlugin extends Plugin {
         return remove;
     }
 
+    get activeDialog() {
+        return this.#stack.at(-1);
+    }
+
     get hasOpenDialogs() {
         return this.#stack.length > 0;
     }

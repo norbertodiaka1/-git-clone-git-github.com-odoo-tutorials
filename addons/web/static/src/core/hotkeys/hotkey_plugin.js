@@ -2,6 +2,7 @@ import { registry } from "../registry";
 import { browser } from "../browser/browser";
 import { getVisibleElements } from "../utils/ui";
 import { onWillDestroy, Plugin, usePlugin } from "@odoo/owl";
+import { DialogPlugin } from "@web/core/dialog/dialog_plugin";
 import { services } from "@web/core/services";
 import { UIPlugin } from "@web/core/ui/ui_plugin";
 import { AUTHORIZED_KEYS, getActiveHotkey, isEditableTarget, MODIFIERS } from "./hotkey_utils";
@@ -35,6 +36,7 @@ import { AUTHORIZED_KEYS, getActiveHotkey, isEditableTarget, MODIFIERS } from ".
 
 export class HotkeyPlugin extends Plugin {
     #ui = usePlugin(UIPlugin);
+    #dialog = usePlugin(DialogPlugin);
     /** @type {Map<number, HotkeyRegistration>} */
     #registrations = new Map();
     #nextToken = 0;
@@ -235,11 +237,19 @@ export class HotkeyPlugin extends Plugin {
             activeElement,
             bypassEditableProtection: true,
             callback: () => {
+                const activeDialog = this.#dialog.activeDialog;
                 if (document.activeElement) {
                     document.activeElement.blur();
                 }
                 el.focus();
-                setTimeout(() => el.click());
+                setTimeout(() => {
+                    if (
+                        this.#ui.activeElement() === activeElement &&
+                        this.#dialog.activeDialog === activeDialog
+                    ) {
+                        el.click();
+                    }
+                });
             },
         }));
     }
