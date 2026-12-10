@@ -279,6 +279,9 @@ export class ProductTemplateAccounting extends Base {
                 },
             })
         );
+        if (this.getComboParentPrice(combos, opts.overridedValues?.pricelist || false)) {
+            baseLines.push(this.getBaseLine(opts));
+        }
         accountTaxHelpers.add_tax_details_in_base_lines(baseLines, this.config.company_id);
         accountTaxHelpers.round_base_lines_tax_details(baseLines, this.config.company_id);
 
@@ -289,15 +292,32 @@ export class ProductTemplateAccounting extends Base {
         return taxDetails;
     }
 
+    isComboPricedOnParent(comboItems) {
+        return !comboItems.some(
+            ({ combo_item_id }) =>
+                combo_item_id.combo_id.base_price || combo_item_id.product_id.lst_price
+        );
+    }
+
+    getComboProductPrice(pricelist = false) {
+        const isVariant = Boolean(this.product_tmpl_id);
+        const productTmpl = isVariant ? this.product_tmpl_id : this;
+        const variant = isVariant ? this : this.product_variant_ids?.[0] || false;
+        return productTmpl.getPrice(pricelist, 1, 0, false, variant);
+    }
+
+    getComboParentPrice(comboItems, pricelist = false) {
+        return this.isComboPricedOnParent(comboItems) ? this.getComboProductPrice(pricelist) : 0;
+    }
+
     getComboPrice(childLineConf = [], childLineExtra = [], pricelist = false) {
         const comboItems = [];
         const productTemplateAttributeValueById =
             this.models["product.template.attribute.value"].getAllBy("id");
         const decimalPrecision = this.models["decimal.precision"].getAll();
-        const isVariant = Boolean(this.product_tmpl_id);
-        const productTmpl = isVariant ? this.product_tmpl_id : this;
-        const variant = isVariant ? this : this.product_variant_ids?.[0] || false;
-        const parentLstPrice = productTmpl.getPrice(pricelist, 1, 0, false, variant);
+        const parentLstPrice = this.isComboPricedOnParent([...childLineConf, ...childLineExtra])
+            ? 0
+            : this.getComboProductPrice(pricelist);
         const getPriceShareGetter = (confs) =>
             confs.some((conf) => conf.combo_item_id.combo_id.base_price)
                 ? (conf) => conf.combo_item_id.combo_id.base_price

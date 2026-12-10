@@ -668,10 +668,11 @@ test("comboLineSplitFollowsChoicesSequence", async () => {
     const chair = store.models["product.combo.item"].get(1);
     const desk = store.models["product.combo.item"].get(3);
 
-    const checkComboLines = async (basePrice, expectedLines) => {
+    const checkComboLines = async (basePrice, expectedLines, pricelist = false) => {
         chairsCombo.base_price = basePrice;
         desksCombo.base_price = basePrice;
         const order = store.addNewOrder();
+        order.setPricelist(pricelist);
         await store.addLineToOrder(
             {
                 product_tmpl_id: template,
@@ -695,6 +696,7 @@ test("comboLineSplitFollowsChoicesSequence", async () => {
         // The prices are recomputed when the pricelist is set
         order.setPricelist(order.pricelist_id);
         expect(getComboLines()).toEqual(expectedLines);
+        return order.lines[0];
     };
 
     // The last chair absorbs the rounding difference
@@ -717,13 +719,35 @@ test("comboLineSplitFollowsChoicesSequence", async () => {
         [chair.id, 1, 0],
         [chair.id, 1, 0],
     ]);
-    // All the chosen products are free: the last chair gets the combo price
+    // All the chosen products are free: the combo line keeps the combo price
     desk.product_id.lst_price = 0;
-    await checkComboLines(0, [
+    const parentLine = await checkComboLines(0, [
         [desk.id, 1, 0],
         [chair.id, 1, 0],
-        [chair.id, 1, 100],
+        [chair.id, 1, 0],
     ]);
+    expect(parentLine.price_unit).toBe(100);
+    // A free combo priced by a pricelist is charged once, on the combo line
+    store.models["product.product"].get(7).lst_price = 0;
+    template.list_price = 0;
+    const pricelist = store.models["product.pricelist"].create({ name: "Menu Pricelist" });
+    const menuRule = store.models["product.pricelist.item"].create({
+        pricelist_id: pricelist,
+        product_tmpl_id: template,
+        compute_price: "fixed",
+        fixed_price: 100,
+    });
+    pricelist.update({ item_ids: [menuRule] });
+    const pricelistParentLine = await checkComboLines(
+        0,
+        [
+            [desk.id, 1, 0],
+            [chair.id, 1, 0],
+            [chair.id, 1, 0],
+        ],
+        pricelist
+    );
+    expect(pricelistParentLine.price_unit).toBe(100);
 });
 
 test("Ignore attribute always extra price with combo", async () => {

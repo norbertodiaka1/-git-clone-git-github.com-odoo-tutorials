@@ -525,6 +525,13 @@ class PosOrder(models.Model):
             self._compute_line_subtotals(service_fee_line)
         surplus_lines.unlink()
 
+    def _is_combo_priced_on_parent(self, child_lines):
+        """Whether the combo price stays on the combo line, none of its chosen items having a price
+        to split it on. Mirror of ProductTemplateAccounting.isComboPricedOnParent."""
+        return not any(
+            line.combo_item_id.combo_id.base_price or line.product_id.lst_price for line in child_lines
+        )
+
     def _compute_combo_price(self, parent_line):
         """
         This method is a python version of odoo/addons/point_of_sale/static/src/app/models/utils/compute_combo_items.js
@@ -537,6 +544,7 @@ class PosOrder(models.Model):
         taxes = self.fiscal_position_id.map_tax(parent_line.product_id.taxes_id)
         parent_line.tax_ids = taxes
         parent_lst_price = self.pricelist_id._get_product_price(parent_line.product_id, parent_line.qty)
+        is_priced_on_parent = self._is_combo_priced_on_parent(child_lines)
         child_line_free = []
         child_line_extra = []
 
@@ -577,7 +585,7 @@ class PosOrder(models.Model):
             get_price_share(line) * qty_per_combo(line)
             for line in child_line_free if line.combo_item_id.combo_id.qty_free > 0
         )
-        remaining_total = parent_lst_price
+        remaining_total = 0 if is_priced_on_parent else parent_lst_price
 
         for index, child in enumerate(child_line_free):
             unit_devision_factor = original_total or 1
@@ -621,8 +629,7 @@ class PosOrder(models.Model):
             total_price = price_unit + price_extra + child.combo_item_id.extra_price
             child.price_unit = total_price
 
-        # The whole combo price is carried by the child lines, the parent line is always free.
-        parent_line.price_unit = 0.0
+        parent_line.price_unit = parent_lst_price if is_priced_on_parent else 0.0
         # Only the unit prices are computed above; the subtotals the order total is derived from
         # must be recomputed too, on the parent line as well as on every child line.
         combo_lines = parent_line | parent_line.combo_line_ids
