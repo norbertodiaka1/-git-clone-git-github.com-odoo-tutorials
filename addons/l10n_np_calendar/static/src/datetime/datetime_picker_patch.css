@@ -1,0 +1,10 @@
+/* The BS day and the small AD day share the day cell: BS centered, AD in the bottom-right corner */
+.o_l10n_np_bs_calendar .o_date_item_cell > * {
+    grid-area: 1 / 1;
+}
+
+.o_l10n_np_bs_calendar .o_l10n_np_ad_label {
+    place-self: end;
+    padding: 0 0.2em 0.2em 0;
+    font-size: 0.65em;
+}
