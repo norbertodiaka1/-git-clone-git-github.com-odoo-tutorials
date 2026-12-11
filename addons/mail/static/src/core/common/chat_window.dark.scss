@@ -6,3 +6,13 @@
 .o-mail-ChatWindow-moreActions {
     --mail-ChatWindow-moreActionsHoverColor: white;
 }
+
+.o-mail-ChatWindow-header .o-mail-ChatWindow-callGroup button.o_btn_circle {
+    --btn-color: white;
+    --btn-bg: #{darken($success, 10%)};
+    --btn-hover-bg: #{$success};
+}
+
+.o-mail-ChatWindow-callMenu.o-discuss-dropdownMenu button.o-tag-JOIN_LEAVE_CALL.o-dropdown-item i {
+    color: #{lighten($success, 10%)} !important;
+}
