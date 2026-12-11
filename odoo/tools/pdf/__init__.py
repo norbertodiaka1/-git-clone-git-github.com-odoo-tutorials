@@ -381,7 +381,12 @@ class OdooPdfFileReader(PdfFileReader):
             for p in file_path[1::2]:
                 attachment = p.getObject()
                 try:
-                    yield (attachment["/F"], attachment["/EF"]["/F"].getObject().getData())
+                    name = attachment["/F"]
+                    # A name that is not valid PDF text is read as bytes: some tools write
+                    # UTF-16BE without BOM (e.g. tc-lib-pdf for factur-x.xml), others UTF-8
+                    if isinstance(name, bytes):
+                        name = name.decode('utf-16-be' if b'\x00' in name else 'utf-8', errors='replace')
+                    yield (name, attachment["/EF"]["/F"].getObject().getData())
                 except (KeyError, AttributeError):
                     continue
             for kid in obj.get("/Kids", []):
