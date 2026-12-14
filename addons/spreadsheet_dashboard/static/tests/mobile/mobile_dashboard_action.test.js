@@ -6,7 +6,8 @@ import {
     defineSpreadsheetDashboardModels,
     getDashboardServerData,
 } from "@spreadsheet_dashboard/../tests/helpers/data";
-import { contains, mockService } from "@web/../tests/web_test_helpers";
+import { contains, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { GeoJsonPlugin } from "@spreadsheet/helpers/geo_json_plugin";
 
 describe.current.tags("mobile");
 defineSpreadsheetDashboardModels();
@@ -188,8 +189,10 @@ test("double clicking on a figure doesn't open the side panel", async () => {
 });
 
 test("region switcher is visible on geo chart figures", async () => {
-    mockService("geo_json_service", {
-        getTopoJson: async () => ({ type: "FeatureCollection", features: [] }),
+    patchWithCleanup(GeoJsonPlugin.prototype, {
+        async getTopoJson() {
+            return { type: "FeatureCollection", features: [] };
+        },
     });
     const figure = {
         tag: "chart",
