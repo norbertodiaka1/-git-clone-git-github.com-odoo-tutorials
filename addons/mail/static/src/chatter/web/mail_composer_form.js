@@ -20,6 +20,14 @@ export class MailComposerFormController extends formView.Controller {
             fullComposerBus: this.props.fullComposerBus,
         });
     }
+
+    get className() {
+        return {
+            ...super.className,
+            // Full composer opened from the chatter: give room to type.
+            o_mail_full_composer: Boolean(this.props.context.clicked_on_full_composer),
+        };
+    }
 }
 
 export class MailComposerFormRenderer extends formView.Renderer {
