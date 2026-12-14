@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="mail.MessagingMenu-navigation" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('o-mail-MessagingMenu-tab')]" position="before">
+            <a
+                t-if="this.store.self_user"
+                href="/my/home"
+                class="o-portal_discuss-MessagingMenu-home o-navigable btn btn-hover-action d-flex flex-column align-items-center w-100 flex-shrink-0 p-1 pb-2 bg-transparent border-0"
+                title="Back to portal"
+                aria-label="Back to portal"
+            >
+                <i class="oi rounded-pill mx-auto px-3 py-2 fs-5 border" data-icon="home" role="img" aria-hidden="true"/>
+            </a>
+        </xpath>
+    </t>
+</templates>
