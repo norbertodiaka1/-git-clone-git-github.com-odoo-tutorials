@@ -616,6 +616,53 @@ class HrEmployee(models.Model):
             return self.browse(ctx.get('default_employee_id'))
         return self.env.user.employee_id
 
+    def _get_allocations_data_at_date(self, work_entry_type, target_date, leaves=None):
+        """Return the allocations data of ``work_entry_type`` as it stood on ``target_date``: the
+        accrual plans are replayed to that date instead of using the stored balance.
+
+        :param hr.work.entry.type work_entry_type: time type of the allocations
+        :param datetime.date target_date: date of the balance
+        :param hr.leave leaves: time off to deduct, by default the validated time off starting by
+            ``target_date``
+        :return: the data of each allocation (see :meth:`hr.leave.allocation._get_allocations_data`)
+            and the duration of the time off not covered by the allocations
+        :rtype: tuple(dict, float)
+        """
+        self.ensure_one()
+        allocations = self.env['hr.leave.allocation'].with_context(active_test=False).search([
+            ('employee_id', '=', self.id),
+            ('work_entry_type_id', '=', work_entry_type.id),
+            ('state', '=', 'validate'),
+        ])
+        if leaves is None:
+            leaves = self.env['hr.leave'].search([
+                ('employee_id', '=', self.id),
+                ('work_entry_type_id', '=', work_entry_type.id),
+                ('state', '=', 'validate'),
+                ('date_from', '<=', target_date),
+            ])
+        if not allocations:
+            amount_field = 'number_of_hours' if work_entry_type.unit_of_measure == 'hour' else 'number_of_days'
+            return {}, sum(leaves.mapped(amount_field))
+
+        allocations_to_rewind = allocations.filtered(
+            lambda allocation: allocation.accrual_plan_id and allocation.accrual_plan_id.level_ids
+                and allocation.lastcall and allocation.lastcall > target_date)
+        data_at_date = (allocations - allocations_to_rewind)._get_allocations_data()
+        data_at_date.update(allocations_to_rewind._get_init_accrual_allocations_data())
+        dispatch_leaves_data = allocations._dispatch_leaves_process_accruals(data_at_date, leaves)
+        data_at_date = allocations._process_accrual_plans_iteration(dispatch_leaves_data['data'], target_date)
+
+        # The replay loses the manual changes of the allocation: keep its live value less what was
+        # accrued after the date, when that is exact
+        for allocation in allocations_to_rewind.filtered(lambda allocation: allocation._is_accrual_additive_after(target_date)):
+            data_at_lastcall = allocation._process_accrual_plans_iteration(data_at_date, allocation.lastcall)
+            accrued_after_date = data_at_lastcall[allocation]['allocated_duration'] - data_at_date[allocation]['allocated_duration']
+            live_allocated_duration = allocation._get_allocations_data()[allocation]['allocated_duration']
+            data_at_date[allocation]['allocated_duration'] = live_allocated_duration - accrued_after_date
+
+        return data_at_date, dispatch_leaves_data['excess_leaves_duration']
+
     def _get_consumed_leaves(self, work_entry_types, target_date=False, ignore_future=False, same_year_only=False):
         """ Returns a tuple of two dictionaries::
 
