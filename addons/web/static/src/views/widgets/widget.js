@@ -131,6 +131,7 @@ export class Widget extends Component {
             record,
             readonly: !record.isInEdition || readonlyFromModifiers || false,
             ...propsFromNode,
+            ...this.props.dynamicProps,
         };
     }
 }

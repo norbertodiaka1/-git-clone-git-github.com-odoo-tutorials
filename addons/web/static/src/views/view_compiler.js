@@ -108,6 +108,30 @@ export function assignOwlDirectives(target, ...sources) {
 }
 
 /**
+ * Copies the Owl directives of a `widget` arch node on its component node: its
+ * `t-att-*` and `t-attf-*` attributes become props of the widget's component.
+ *
+ * @param {Element} widget
+ * @param {Element} el
+ * @returns {Element}
+ */
+export function assignWidgetDirectives(widget, el) {
+    const props = [];
+    for (const { name, value } of el.attributes) {
+        const [attr, expr] = toAttributeExpression(name, value);
+        if (attr.startsWith("t-")) {
+            widget.setAttribute(name, value);
+        } else if (attr !== name) {
+            props.push(`${JSON.stringify(attr)}: ${expr}`);
+        }
+    }
+    if (props.length) {
+        widget.setAttribute("dynamicProps", `{${props.join(", ")}}`);
+    }
+    return widget;
+}
+
+/**
  * @param {Element} el
  * @param {Element} compiled
  */
@@ -449,7 +473,7 @@ export class ViewCompiler {
         }
         props.widgetInfo = `__comp__.props.archInfo.widgetNodes['${widgetId}']`;
         const widget = createElement("Widget", props);
-        return assignOwlDirectives(widget, el);
+        return assignWidgetDirectives(widget, el);
     }
 
     validateNode(node) {
