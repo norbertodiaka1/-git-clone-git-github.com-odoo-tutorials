@@ -1,8 +1,8 @@
-import { AttachmentUploadService } from "@mail/core/common/attachment_upload_service";
+import { AttachmentUploadPlugin } from "@mail/core/common/attachment_upload_plugin";
 
 import { patch } from "@web/core/utils/patch";
 
-patch(AttachmentUploadService.prototype, {
+patch(AttachmentUploadPlugin.prototype, {
     _buildFormData(formData, file, thread, composer, tmpId, options) {
         super._buildFormData(...arguments);
         if (thread.rpcParams.hash && thread.rpcParams.pid) {
