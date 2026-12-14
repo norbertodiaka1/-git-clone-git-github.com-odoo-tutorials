@@ -42,6 +42,7 @@ export class WebsiteLinksTagsWrapper extends Component {
     }
 
     async onCreateOption(string, closeFn) {
+        const value = this.state.value;
         const record = await this.orm.call("utm.mixin", "find_or_create_record", [
             this.props.model,
             string,
@@ -51,7 +52,10 @@ export class WebsiteLinksTagsWrapper extends Component {
             value: record.id,
         };
         this.state.choices.push(choice);
-        this.onSelect(choice.value);
+        // Keep a value selected while the record was being created
+        if (this.state.value === value) {
+            this.onSelect(choice.value);
+        }
     }
 
     loadChoice(searchString = "") {
