@@ -10,7 +10,6 @@ from odoo.exceptions import UserError, ValidationError, RedirectWarning
 from odoo.tools import single_email_re
 
 from odoo.addons.account_edi_proxy_client.models.account_edi_proxy_user import AccountEdiProxyError
-from odoo.addons.account_edi_ubl_cii.models.account_edi_common import DEPRECATED_PEPPOL_EAS
 from odoo.addons.account_peppol.tools.demo_utils import handle_demo
 
 
@@ -252,13 +251,14 @@ class PeppolRegistration(models.TransientModel):
                 self.env['ir.config_parameter'].sudo().set_param('account_peppol.edi.mode', wizard.edi_mode)
                 return
 
-    @api.depends("company_id.peppol_eas")
+    @api.depends("company_id.peppol_eas", "company_id.country_id")
     def _compute_peppol_eas(self):
         for wizard in self:
-            if wizard.company_id._peppol_is_french_company():
-                wizard.peppol_eas = "0225"
+            company = wizard.company_id
+            if company.peppol_eas in company._get_peppol_registrable_eas():
+                wizard.peppol_eas = company.peppol_eas
             else:
-                wizard.peppol_eas = wizard.company_id.peppol_eas
+                wizard.peppol_eas = False
 
     def _inverse_peppol_eas(self):
         for wizard in self:
@@ -268,10 +268,11 @@ class PeppolRegistration(models.TransientModel):
     # BUSINESS ACTIONS
     # -------------------------------------------------------------------------
     def _get_peppol_eas_selection(self):
+        selectable_eas = self.env.company._get_peppol_registrable_eas()
         return [
             (eas, label)
             for eas, label in self.env['res.company']._fields['peppol_eas']._description_selection(self.env)
-            if eas not in DEPRECATED_PEPPOL_EAS or eas == self.env.company.peppol_eas
+            if eas in selectable_eas
         ]
 
     # Contact details may already be provided by an external registration flow (e.g. national KYC)
@@ -294,6 +295,13 @@ class PeppolRegistration(models.TransientModel):
             and self.peppol_endpoint == self.parent_company_id.peppol_endpoint
         ):
             raise ValidationError(_("Peppol ID should be different from main company."))
+
+    def _ensure_registrable_eas(self):
+        # A branch using its parent's connection does not register a new participant
+        if self.use_parent_connection:
+            return
+        if self.peppol_eas not in self.company_id._get_peppol_registrable_eas():
+            raise ValidationError(_("This Peppol Address scheme cannot be used to register a company in its country."))
 
     def _ensure_pdp_not_sent_through_peppol(self):
         self.ensure_one()
@@ -370,6 +378,7 @@ class PeppolRegistration(models.TransientModel):
         self._ensure_mandatory_fields()
         self._ensure_pdp_not_sent_through_peppol()
         self._ensure_sk_peppol_module_is_installed()
+        self._ensure_registrable_eas()
         company = self.company_id
 
         if self.use_parent_connection:
@@ -501,6 +510,7 @@ class PeppolRegistration(models.TransientModel):
             self.peppol_eas = self.company_id.peppol_eas
         self._ensure_mandatory_fields()
         self._ensure_pdp_not_sent_through_peppol()
+        self._ensure_registrable_eas()
 
         if self.use_parent_connection:
             self.company_id.write({**self._get_peppol_registration_data()})
