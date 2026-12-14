@@ -489,6 +489,25 @@ class HrLeaveAllocation(models.Model):
             carryover_date += relativedelta(years=1)
         return carryover_date
 
+    def _is_accrual_additive_after(self, target_date):
+        """Whether the live value of the allocation, less what its plan accrued after ``target_date``,
+        is its value on ``target_date``, manual changes included. It is not with a cap on the balance
+        (``cap_accrued_time``), expiring carried-over days, or a carry-over after ``target_date``
+        that does not carry everything over.
+
+        :param datetime.date target_date: date of the balance
+        :rtype: bool
+        """
+        self.ensure_one()
+        levels = self.accrual_plan_id.level_ids
+        if any(level.cap_accrued_time or level.accrual_validity for level in levels):
+            return False
+        if self._get_next_carryover_date(target_date, date_from_included=False) > self.lastcall:
+            return True
+        return self.accrual_plan_id.can_be_carryover and all(
+            level.action_with_unused_accruals == 'all' and level.carryover_options == 'unlimited'
+            for level in levels)
+
     def _convert_to_type_request_unit(self, duration, duration_unit, allocation_data={}):
         """Convert a duration into the allocation's unit (``type_request_unit``).
 
