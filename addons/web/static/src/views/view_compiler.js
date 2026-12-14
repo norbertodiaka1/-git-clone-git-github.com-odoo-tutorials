@@ -44,6 +44,25 @@ export function toInterpolatedStringExpression(str) {
 }
 
 /**
+ * Returns the name of the attribute that an arch attribute sets, and the
+ * expression of its value: computed for `t-att-` and `t-attf-`, the string
+ * value otherwise. The name of the other Owl directives keeps its `t-` prefix.
+ *
+ * @param {string} name
+ * @param {string} value
+ * @returns {[string, string]}
+ */
+export function toAttributeExpression(name, value) {
+    if (name.startsWith("t-attf-")) {
+        return [name.slice(7), toInterpolatedStringExpression(value)];
+    }
+    if (name.startsWith("t-att-")) {
+        return [name.slice(6), `(${value})`];
+    }
+    return [name, JSON.stringify(value)];
+}
+
+/**
  * @param {Element} el
  * @param {string} attr
  * @param {string} string
@@ -77,15 +96,11 @@ function appendToStringifiedObject(originalTattr, string) {
 export function assignOwlDirectives(target, ...sources) {
     for (const source of sources) {
         for (const { name, value } of source.attributes) {
-            if (name.startsWith("t-attf-")) {
-                const propName = name.slice(7);
-                const interpolatedExpression = toInterpolatedStringExpression(value);
-                target.setAttribute(propName, interpolatedExpression);
-            } else if (name.startsWith("t-att-")) {
-                const propName = name.slice(6);
-                target.setAttribute(propName, value);
-            } else if (name.startsWith("t-")) {
+            const [attr, expr] = toAttributeExpression(name, value);
+            if (attr.startsWith("t-")) {
                 target.setAttribute(name, value);
+            } else if (attr !== name) {
+                target.setAttribute(attr, expr);
             }
         }
     }
@@ -314,34 +329,26 @@ export class ViewCompiler {
             record: recordExpr,
         });
 
-        assignOwlDirectives(button, el);
-
-        combineAttributes(
-            button,
-            "className",
-            [toStringExpression(el.className), button.className],
-            "+` `+"
-        );
-        el.removeAttribute("class");
-        button.removeAttribute("class");
-
-        const clickParams = {};
-        const attrs = {};
+        const classNames = [];
+        const clickParams = [];
+        const attrs = [];
         for (const { name, value } of el.attributes) {
-            if (BUTTON_CLICK_PARAMS.includes(name)) {
-                clickParams[name] = value;
-            } else if (BUTTON_STRING_PROPS.includes(name)) {
-                button.setAttribute(
-                    BUTTON_STRING_PROP_NAMES[name] || name,
-                    toStringExpression(value)
-                );
-            } else if (!name.startsWith("t-")) {
-                attrs[name] = value;
+            const [attr, expr] = toAttributeExpression(name, value);
+            if (attr.startsWith("t-")) {
+                button.setAttribute(name, value);
+            } else if (attr === "class") {
+                classNames.push(expr);
+            } else if (BUTTON_STRING_PROPS.includes(attr)) {
+                button.setAttribute(BUTTON_STRING_PROP_NAMES[attr] || attr, expr);
+            } else {
+                const target = BUTTON_CLICK_PARAMS.includes(attr) ? clickParams : attrs;
+                target.push(`${JSON.stringify(attr)}: ${expr}`);
             }
         }
 
-        button.setAttribute("clickParams", JSON.stringify(clickParams));
-        button.setAttribute("attrs", JSON.stringify(attrs));
+        combineAttributes(button, "className", classNames, "+` `+");
+        button.setAttribute("clickParams", `{${clickParams.join(", ")}}`);
+        button.setAttribute("attrs", `{${attrs.join(", ")}}`);
 
         // Button's body
         const buttonContent = [];

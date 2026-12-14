@@ -5373,6 +5373,34 @@ test("keynav: kanban with global_click", async () => {
     await press("Enter");
 });
 
+test("buttons of cards take their attributes from expressions", async () => {
+    onRpc("/web/dataset/call_button/*", async (request) => {
+        const { params } = await request.json();
+        expect.step(params.method);
+        return false;
+    });
+    await mountView({
+        type: "kanban",
+        resModel: "partner",
+        domain: [["id", "=", 1]],
+        arch: `
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <field name="foo"/>
+                        <button type="object" t-attf-name="action_{{ record.foo.value }}"
+                                t-att-data-foo="record.foo.value" class="o_card_button"
+                                t-att-class="record.foo.value ? 'o_has_foo' : ''">Do it</button>
+                    </t>
+                </templates>
+            </kanban>`,
+    });
+    expect(".o_card_button").toHaveAttribute("data-foo", "yop");
+    expect(".o_card_button").toHaveClass("o_has_foo");
+    await contains(".o_card_button").click();
+    expect.verifySteps(["action_yop"]);
+});
+
 test.tags("desktop");
 test(`kanban should ask to scroll to top on page changes`, async () => {
     // add records to be able to scroll
