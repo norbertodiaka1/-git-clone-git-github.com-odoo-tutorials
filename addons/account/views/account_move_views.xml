@@ -451,6 +451,28 @@
             </field>
         </record>
 
+        <record id="view_account_move_line_list_outstanding_widget" model="ir.ui.view">
+            <field name="name">account.move.line.list.outstanding.widget</field>
+            <field name="model">account.move.line</field>
+            <field name="priority">999</field>
+            <field name="arch" type="xml">
+                <list create="false" edit="false">
+                    <field name="date"/>
+                    <field name="move_name" string="Journal Entry" optional="show"/>
+                    <field name="account_id" optional="hide"/>
+                    <field name="journal_id" optional="hide"/>
+                    <field name="partner_id" optional="show"/>
+                    <field name="name" optional="show"/>
+                    <field name="date_maturity" optional="hide"/>
+                    <field name="ref" optional="hide"/>
+                    <field name="amount_residual" groups="base.group_multi_currency" invisible="currency_id == company_currency_id" optional="show"/>
+                    <field name="amount_residual_currency" string="Amount Due"/>
+                    <field name="currency_id" column_invisible="True"/> <!-- currency for amount_residual_currency and the amount_residual invisible modifier -->
+                    <field name="company_currency_id" column_invisible="True"/> <!-- currency for amount_residual and its invisible modifier -->
+                </list>
+            </field>
+        </record>
+
         <record id="view_account_move_line_payment_filter" model="ir.ui.view">
             <field name="name">account.move.line.payment.search</field>
             <field name="model">account.move.line</field>
