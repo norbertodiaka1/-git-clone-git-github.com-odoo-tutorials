@@ -20,6 +20,9 @@ export class MediaUrlPastePlugin extends Plugin {
      * @param {string} url
      */
     openPowerboxOnUrlPaste(text, url) {
+        if (this.dependencies.powerbox.isOffline()) {
+            return;
+        }
         const commands = this.getResource("paste_media_url_command_providers")
             .map((provider) => provider(url))
             .filter(Boolean);
