@@ -1,0 +1,31 @@
+.o-mail-VoiceTyping {
+    flex-basis: 0;
+    max-height: calc(
+        3em * var(--o-mail-Composer-lineHeight) +
+        2 * var(--o-mail-Composer-vPadding)
+    );
+    padding: var(--o-mail-Composer-vPadding) var(--o-bs-spacer-1);
+    line-height: var(--o-mail-Composer-lineHeight);
+}
+
+.o-mail-VoiceTyping-actions {
+    height: calc(
+        1em * var(--o-mail-Composer-lineHeight) +
+        2 * var(--o-mail-Composer-vPadding)
+    );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .o-mail-VoiceTyping-stop:enabled::before {
+        animation: o-mail-VoiceTyping-listening 1.5s ease-out infinite;
+    }
+}
+
+@keyframes o-mail-VoiceTyping-listening {
+    from {
+        box-shadow: 0 0 0 0 var(--btn-bg);
+    }
+    to {
+        box-shadow: 0 0 0 0.5rem transparent;
+    }
+}

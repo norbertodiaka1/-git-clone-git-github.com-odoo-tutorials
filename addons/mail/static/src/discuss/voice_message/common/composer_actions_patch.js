@@ -12,3 +12,12 @@ registerComposerAction("voice-start", {
     onSelected: ({ voiceRecorder }) => voiceRecorder().onClick(),
     sequence: 10,
 });
+registerComposerAction("voice-typing", {
+    condition: ({ composer, voiceTyping }) =>
+        composer.targetThread?.channel && voiceTyping()?.isSupported,
+    disabledCondition: ({ areAllActionsDisabled }) => areAllActionsDisabled(),
+    icon: "mic",
+    name: _t("Voice Typing"),
+    onSelected: ({ voiceTyping }) => voiceTyping().start(),
+    sequence: 9,
+});

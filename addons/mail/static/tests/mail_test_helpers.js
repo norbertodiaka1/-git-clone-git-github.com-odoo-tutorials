@@ -599,7 +599,8 @@ export function mockGetMedia({ holdUserMedia = false } = {}) {
 /**
  * Prevents tests from using the actual microphone, camera, screen and speakers:
  * media requests that are not mocked by the test get synthetic streams, and
- * audio is processed without being rendered to an output device.
+ * audio is processed without being rendered to an output device. Speech
+ * recognition is turned off, as it would listen to the actual microphone.
  *
  * The prototype is patched so that the test's own mocks on `navigator.mediaDevices`
  * (e.g. `mockGetMedia`, denied permissions) take precedence regardless of order.
@@ -617,6 +618,7 @@ function preventActualMediaUsage() {
         // not already mocked by the test, e.g. with `patchVoiceMessageAudio`
         patch(window, { AudioContext: SilentAudioContext });
     }
+    patch(window, { SpeechRecognition: undefined, webkitSpeechRecognition: undefined });
 }
 
 /**
