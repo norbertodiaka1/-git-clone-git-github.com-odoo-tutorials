@@ -29,7 +29,7 @@ import {
     test,
     tick,
 } from "@odoo/hoot";
-import { onMounted, onPatched } from "@odoo/owl";
+import { Component, onMounted, onPatched, t, useProps, xml } from "@odoo/owl";
 import { addNewRule } from "@web/../tests/core/tree_editor/condition_tree_editor_test_helpers";
 import {
     MockServer,
@@ -5371,6 +5371,61 @@ test("keynav: kanban with global_click", async () => {
     await press("ArrowDown");
     expect(".o_kanban_record:first").toBeFocused();
     await press("Enter");
+});
+
+test("buttons of cards take their attributes from expressions", async () => {
+    onRpc("/web/dataset/call_button/*", async (request) => {
+        const { params } = await request.json();
+        expect.step(params.method);
+        return false;
+    });
+    await mountView({
+        type: "kanban",
+        resModel: "partner",
+        domain: [["id", "=", 1]],
+        arch: `
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <field name="foo"/>
+                        <button type="object" t-attf-name="action_{{ record.foo.value }}"
+                                t-att-data-foo="record.foo.value" class="o_card_button"
+                                t-att-class="record.foo.value ? 'o_has_foo' : ''">Do it</button>
+                    </t>
+                </templates>
+            </kanban>`,
+    });
+    expect(".o_card_button").toHaveAttribute("data-foo", "yop");
+    expect(".o_card_button").toHaveClass("o_has_foo");
+    await contains(".o_card_button").click();
+    expect.verifySteps(["action_yop"]);
+});
+
+test("widgets of cards take their props from expressions", async () => {
+    class MyWidget extends Component {
+        static template = xml`<span class="o_my_widget" t-out="this.props.label"/>`;
+        props = useProps({
+            readonly: t.boolean().optional(),
+            record: t.object(),
+            label: t.string(),
+        });
+    }
+    registry.category("view_widgets").add("my_card_widget", { component: MyWidget });
+    await mountView({
+        type: "kanban",
+        resModel: "partner",
+        domain: [["id", "=", 1]],
+        arch: `
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <field name="foo"/>
+                        <widget name="my_card_widget" t-att-label="record.foo.value"/>
+                    </t>
+                </templates>
+            </kanban>`,
+    });
+    expect(".o_my_widget").toHaveText("yop");
 });
 
 test.tags("desktop");

@@ -8,10 +8,10 @@ export class ResourceMultiCreatePopover extends MultiCreatePopover {
     setup() {
         super.setup();
         const durationKeeper = new AttendanceDurationKeeper();
-        const { onRootLoaded } = this.multiCreateRecordProps.hooks;
+        const { onModelLoaded } = this.multiCreateRecordProps.hooks;
         this.multiCreateRecordProps.hooks = {
-            onRootLoaded: (record) => {
-                onRootLoaded(record);
+            onModelLoaded: (record) => {
+                onModelLoaded(record);
                 durationKeeper.track(record);
             },
             onRecordChanged: (record) => durationKeeper.onRecordChanged(record),

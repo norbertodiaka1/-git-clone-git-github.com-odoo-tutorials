@@ -207,7 +207,7 @@ test(`predefined fields and values`, async () => {
     expect(`.o_field_widget input`).toHaveValue("abc");
 });
 
-test(`Record with onRootLoaded props`, async () => {
+test(`Record with onModelLoaded props`, async () => {
     let record;
     class Parent extends Component {
         static components = { Record, Field };
@@ -225,18 +225,18 @@ test(`Record with onRootLoaded props`, async () => {
                 },
             };
             this.hooks = {
-                onRootLoaded: this.onRootLoaded.bind(this),
+                onModelLoaded: this.onModelLoaded.bind(this),
             };
         }
 
-        onRootLoaded(root) {
-            expect.step("onRootLoaded");
+        onModelLoaded(root) {
+            expect.step("onModelLoaded");
             record = root;
         }
     }
 
     await mountWithCleanup(Parent);
-    expect.verifySteps(["onRootLoaded"]);
+    expect.verifySteps(["onModelLoaded"]);
     expect(record.data.foo).toBe("");
     await contains(`[name='foo'] input`).edit("coucou");
     expect(record.data.foo).toBe("coucou");

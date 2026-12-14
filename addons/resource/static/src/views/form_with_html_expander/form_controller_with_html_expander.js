@@ -18,10 +18,10 @@ export class FormControllerWithHTMLExpander extends FormController {
 
     get modelParams() {
         const modelParams = super.modelParams;
-        const onRootLoaded = modelParams.hooks.onRootLoaded;
-        modelParams.hooks.onRootLoaded = async () => {
-            if (onRootLoaded) {
-                onRootLoaded();
+        const onModelLoaded = modelParams.hooks.onModelLoaded;
+        modelParams.hooks.onModelLoaded = async () => {
+            if (onModelLoaded) {
+                onModelLoaded();
             }
             this.htmlExpanderState.reload = true;
         };
