@@ -6,6 +6,7 @@ import { Component, onMounted, xml } from "@odoo/owl";
 import {
     contains,
     defineActions,
+    defineMenus,
     defineModels,
     fields,
     getService,
@@ -111,6 +112,32 @@ test("dialog opened while an action fails is not closed", async () => {
     await animationFrame();
     expect(".o_dialog").toHaveCount(1);
     expect(".o_kanban_view").toHaveCount(1);
+});
+
+test("error on the first load of a lazy view is not closed by the default app", async () => {
+    expect.errors(1);
+    class Home extends Component {
+        static template = xml`<div class="o_home">Home</div>`;
+    }
+    actionRegistry.add("lazy_error_home", Home);
+    defineMenus([
+        { id: 1, name: "Home", actionID: "lazy_error_home", xmlid: "menu_lazy_error_home" },
+    ]);
+    onRpc("web_search_read", () => {
+        throw new Error("Boom");
+    });
+
+    await mountWithCleanup(WebClient);
+    // the action is replaced by the default app, its promise does not necessarily settle
+    getService("action")
+        .doAction(1, { clearBreadcrumbs: true })
+        .catch(() => {});
+    await animationFrame();
+    await runAllTimers();
+    // the first app is opened, but the error dialog is still displayed
+    expect(".o_home").toHaveCount(1);
+    expect(".o_dialog").not.toHaveCount(0);
+    expect.verifyErrors([/Boom/]);
 });
 
 test("error in a client action (after the first rendering)", async () => {
