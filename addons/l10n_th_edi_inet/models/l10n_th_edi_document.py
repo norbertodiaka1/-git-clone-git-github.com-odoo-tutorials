@@ -385,6 +385,9 @@ class L10nThEdiDocument(models.AbstractModel):
     def _l10n_th_edi_save_signed_files(self, xml_content, pdf_content, document_values):
         move = document_values['move']
         file_name = self._l10n_th_edi_get_file_name(document_values)
+        # The files of a document the RD rejected are kept, apart from the new ones.
+        for old_file in self.l10n_th_edi_xml_file_id | self.l10n_th_edi_pdf_file_id:
+            old_file.name = f'{old_file.name} (old)'
         xml_file, pdf_file = self.env['ir.attachment'].create([
             {
                 'name': f'{file_name}.{extension}',
