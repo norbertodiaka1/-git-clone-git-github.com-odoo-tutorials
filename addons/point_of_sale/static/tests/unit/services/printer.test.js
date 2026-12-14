@@ -49,6 +49,31 @@ test("Preparation ticket: order note behavior and change detection", async () =>
     }
 });
 
+test("Preparation ticket: order note only prints on printers concerned by the order", async () => {
+    const store = await setupPosEnv();
+    const order = store.addNewOrder();
+    const generator = store.ticketPrinter.getGenerator({ models: store.models, order });
+    // Burger is not in any preparation printer category
+    await store.addLineToOrder(
+        { product_tmpl_id: store.models["product.template"].get(12), qty: 1 },
+        order
+    );
+    order.setInternalNote("No Dressing");
+    await store.sendOrderInPreparation(order, { byPassPrint: true });
+    expect(order.preparationChanges.internal_note).toBe(undefined);
+
+    // The note stays pending and goes with the next product, of category 1
+    await store.addLineToOrder(
+        { product_tmpl_id: store.models["product.template"].get(5), qty: 1 },
+        order
+    );
+    expect(order.preparationChanges.internal_note).toBe("No Dressing");
+    const tickets = generator.generatePreparationData(new Set([1]), {});
+    expect(tickets).toHaveLength(1);
+    expect(tickets[0].extra_data.internal_note).toBe("No Dressing");
+    expect(generator.generatePreparationData(new Set([2]), {})).toHaveLength(0);
+});
+
 const setupSinglePrinter = async () => {
     const store = await setupPosEnv();
     const printer = store.models["pos.printer"].get(3);
