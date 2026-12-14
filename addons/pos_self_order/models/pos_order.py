@@ -525,6 +525,13 @@ class PosOrder(models.Model):
             self._compute_line_subtotals(service_fee_line)
         surplus_lines.unlink()
 
+    def _is_combo_priced_on_parent(self, child_lines):
+        """Whether the combo price stays on the combo line, none of its chosen items having a price
+        to split it on. Mirror of ProductTemplateAccounting.isComboPricedOnParent."""
+        return not any(
+            line.combo_item_id.combo_id.base_price or line.product_id.lst_price for line in child_lines
+        )
+
     def _compute_combo_price(self, parent_line):
         """
         This method is a python version of odoo/addons/point_of_sale/static/src/app/models/utils/compute_combo_items.js
@@ -537,8 +544,12 @@ class PosOrder(models.Model):
         taxes = self.fiscal_position_id.map_tax(parent_line.product_id.taxes_id)
         parent_line.tax_ids = taxes
         parent_lst_price = self.pricelist_id._get_product_price(parent_line.product_id, parent_line.qty)
+        is_priced_on_parent = self._is_combo_priced_on_parent(child_lines)
         child_line_free = []
         child_line_extra = []
+
+        def qty_per_combo(line):
+            return line.qty / line.combo_parent_id.qty if line.combo_parent_id.qty else line.qty
 
         child_lines_by_combo = {}
         for line in child_lines:
@@ -550,7 +561,7 @@ class PosOrder(models.Model):
             max_free = combo.qty_free
 
             for line in child_lines:
-                qty_per_line = line.qty / line.combo_parent_id.qty if line.combo_parent_id.qty else line.qty
+                qty_per_line = qty_per_combo(line)
                 qty_free = max(0, max_free - free_count)
                 free_qty = min(qty_per_line, qty_free)
                 extra_qty = qty_per_line - free_qty
@@ -562,23 +573,27 @@ class PosOrder(models.Model):
                 if extra_qty > 0:
                     child_line_extra.append(line)
 
+        # The combo price is split on the price share of each chosen item: the base price of its
+        # choice or, when no choice has a base price, the price of the chosen product.
+        def get_price_share_getter(lines):
+            if any(line.combo_item_id.combo_id.base_price for line in lines):
+                return lambda line: line.combo_item_id.combo_id.base_price
+            return lambda line: line.product_id.lst_price
+
+        get_price_share = get_price_share_getter(child_line_free)
         original_total = sum(
-            line.combo_item_id.combo_id.base_price * (
-                line.qty / line.combo_parent_id.qty
-                if line.combo_parent_id.qty
-                else line.qty
-            ) for line in child_line_free if line.combo_item_id.combo_id.qty_free > 0
+            get_price_share(line) * qty_per_combo(line)
+            for line in child_line_free if line.combo_item_id.combo_id.qty_free > 0
         )
-        remaining_total = parent_lst_price
+        remaining_total = 0 if is_priced_on_parent else parent_lst_price
 
         for index, child in enumerate(child_line_free):
-            combo_item = child.combo_item_id
-            combo = combo_item.combo_id
             unit_devision_factor = original_total or 1
-            price_unit = currency.round(combo.base_price * parent_lst_price / unit_devision_factor)
-            remaining_total -= price_unit * (child.qty / child.combo_parent_id.qty if child.combo_parent_id.qty else child.qty)
+            price_unit = currency.round(get_price_share(child) * parent_lst_price / unit_devision_factor)
+            remaining_total -= price_unit * qty_per_combo(child)
 
-            if index == len(child_line_free) - 1:
+            # Without any price share, the remainder goes to the extra items, if any.
+            if (original_total or not child_line_extra) and index == len(child_line_free) - 1:
                 price_unit += remaining_total
                 remaining_total = 0
 
@@ -587,11 +602,11 @@ class PosOrder(models.Model):
             total_price = price_unit + price_extra + child.combo_item_id.extra_price
             child.price_unit = total_price
 
+        get_extra_price_share = get_price_share_getter(child_line_extra)
         extra_original_total = 0
         if remaining_total and child_line_extra:
             extra_original_total = sum(
-                line.combo_item_id.combo_id.base_price * line.qty
-                for line in child_line_extra
+                get_extra_price_share(line) * qty_per_combo(line) for line in child_line_extra
             ) or 1
 
         for index, child in enumerate(child_line_extra):
@@ -599,22 +614,22 @@ class PosOrder(models.Model):
             price_unit = currency.round(combo_item.combo_id.base_price)
 
             if extra_original_total:
+                qty_per_line = qty_per_combo(child)
                 remaining_proportion = currency.round(
-                    combo_item.combo_id.base_price * parent_lst_price / extra_original_total
+                    get_extra_price_share(child) * parent_lst_price / extra_original_total
                 )
                 price_unit += remaining_proportion
-                remaining_total -= remaining_proportion * child.qty
+                remaining_total -= remaining_proportion * qty_per_line
 
                 if index == len(child_line_extra) - 1:
-                    price_unit += remaining_total / child.qty
+                    price_unit += remaining_total / qty_per_line
 
             selected_attributes = child.attribute_value_ids
             price_extra = sum(attr.price_extra for attr in selected_attributes)
             total_price = price_unit + price_extra + child.combo_item_id.extra_price
             child.price_unit = total_price
 
-        # The whole combo price is carried by the child lines, the parent line is always free.
-        parent_line.price_unit = 0.0
+        parent_line.price_unit = parent_lst_price if is_priced_on_parent else 0.0
         # Only the unit prices are computed above; the subtotals the order total is derived from
         # must be recomputed too, on the parent line as well as on every child line.
         combo_lines = parent_line | parent_line.combo_line_ids
