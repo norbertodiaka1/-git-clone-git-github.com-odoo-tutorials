@@ -1327,6 +1327,21 @@ class SaleOrder(models.Model):
             # Empty cart => block the customer
             return any(line for line in self.order_line if not line.is_delivery)
 
+        return self._check_cart_quantities()
+
+    def _check_cart_quantities(self):
+        """Check that the cart's products are still in stock and meet their minimum quantities.
+
+        This method may add user-facing messages via `_add_alert` to help the customer correct the
+        cart.
+
+        Note: `self.ensure_one()`.
+
+        :return: True if the quantities are valid, False otherwise.
+        :rtype: bool
+        """
+        self.ensure_one()
+
         # Uses list comprehension to ensure all products are checked and potential alerts are saved.
         if not all([sol._check_availability() for sol in self.order_line]):  # noqa: C419
             self._add_warning_alert(
@@ -1404,7 +1419,9 @@ class SaleOrder(models.Model):
         """Whether the commitment date is still up to date with the carrier constraints."""
         self.ensure_one()
         allowed_commitment_dates = (
-            self.commitment_date and self.carrier_id and self.carrier_id._get_delivery_estimate_dates(order=self)
+            self.commitment_date
+            and self.carrier_id
+            and self.carrier_id._get_delivery_estimate_dates(order=self)
         ) or []
         if (
             not allowed_commitment_dates  # No allowed date means any date is acceptable.
