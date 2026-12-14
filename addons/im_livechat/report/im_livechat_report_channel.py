@@ -220,10 +220,13 @@ class Im_LivechatReportChannel(models.Model):
         LEFT JOIN LATERAL
             (
                 SELECT COUNT(DISTINCT M.id) AS message_count,
-                       MIN(CASE WHEN H.livechat_member_type = 'agent' THEN M.create_date END) AS first_agent_message_dt,
+                       -- messages linked to a chatbot step, like the welcome message, are not answers
+                       MIN(CASE WHEN H.livechat_member_type = 'agent' AND CM.id IS NULL
+                                THEN M.create_date END) AS first_agent_message_dt,
                        MAX(CASE WHEN H.livechat_member_type = 'bot' THEN M.create_date END) AS last_bot_message_dt
                   FROM mail_message M
              LEFT JOIN im_livechat_channel_member_history H on H.channel_id = C.id AND (M.author_id = H.partner_id OR M.author_guest_id = H.guest_id)
+             LEFT JOIN chatbot_message CM ON CM.mail_message_id = M.id
                  WHERE %s
             ) AS message_vals ON TRUE
             """,
